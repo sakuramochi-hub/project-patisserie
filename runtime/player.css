@@ -1,0 +1,48 @@
+.nv-player-root { width: 100%; color: #f5f5f7; font-family: "Yu Gothic UI", "Meiryo", sans-serif; }
+.nv-player-shell { display: flex; flex-direction: column; gap: 9px; width: 100%; container-type: inline-size; container-name: nv-player; }
+.nv-stage { position: relative; width: 100%; height: auto; aspect-ratio: 16 / 9; container-type: inline-size; container-name: nv-stage; overflow: hidden; background: #171923; border-radius: .7cqw; isolation: isolate; user-select: none; }
+.nv-background { position: absolute; inset: 0; background-position: center; background-size: cover; background-color: #242633; }
+.nv-event-cg { display: none; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; z-index: 2; }
+.nv-event-cg.is-visible { display: block; }
+.nv-sprites { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.nv-sprite { position: absolute; top: 50%; height: 94%; width: 42%; transform: translate(-50%, -50%); display: flex; align-items: flex-end; justify-content: center; transition: left .35s ease, top .35s ease, transform .35s ease, opacity .25s ease; }
+.nv-sprite img { max-width: 100%; max-height: 100%; object-fit: contain; object-position: bottom; }
+.nv-position-left { left: 23%; }
+.nv-position-center { left: 50%; }
+.nv-position-right { left: 77%; }
+.nv-position-custom { left: 50%; }
+.nv-screen-overlay, .nv-flash-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 5; opacity: 0; }
+.nv-screen-overlay { background: #000; }
+.nv-flash-overlay { background: #fff; z-index: 6; }
+.nv-stage.is-shaking { animation: nv-shake .12s linear infinite; }
+@keyframes nv-shake { 0% { transform: translate(0,0); } 25% { transform: translate(.24cqw,-.16cqw); } 50% { transform: translate(-.24cqw,.16cqw); } 75% { transform: translate(.16cqw,.16cqw); } 100% { transform: translate(0,0); } }
+.nv-dialogue-box { display: none; position: absolute; z-index: 7; left: 3%; right: 3%; bottom: 3%; min-height: 24%; max-height: 42%; padding: 2.4% 3.2% 2.1%; border: 1px solid rgba(255,255,255,.52); border-radius: .55cqw; background: rgba(8, 11, 21, .86); box-shadow: 0 .6cqw 2.2cqw rgba(0,0,0,.28); cursor: pointer; }
+.nv-dialogue-box.is-visible { display: block; }
+.nv-nameplate { position: absolute; left: 3%; top: -1.35cqw; min-width: 8cqw; padding: .45cqw 1.25cqw; border: 1px solid rgba(255,255,255,.55); border-radius: .35cqw; background: rgba(25, 31, 48, .96); color: #fff; font-size: 1.05cqw; line-height: 1.35; }
+.nv-nameplate.is-hidden { display: none; }
+.nv-dialogue-text { height: 100%; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; font-size: 1.3cqw; padding-right: 1.5cqw; }
+.nv-advance-hint { position: absolute; right: 2%; bottom: 7%; font-size: 1cqw; animation: nv-blink 1s infinite; }
+.nv-advance-hint.is-hidden { display: none; }
+@keyframes nv-blink { 50% { opacity: .25; } }
+.nv-choices-layer { position: absolute; inset: 0; z-index: 8; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.nv-choices-box { display: flex; width: 42%; flex-direction: column; gap: .8cqw; pointer-events: auto; }
+.nv-choice-button, .nv-title-button { border: 1px solid rgba(255,255,255,.7); border-radius: .5cqw; padding: 1cqw 1.4cqw; color: #fff; background: rgba(20, 27, 45, .94); font-size: 1.15cqw; cursor: pointer; transition: background .15s, transform .15s; }
+.nv-choice-button:hover, .nv-title-button:hover { background: rgba(53, 69, 105, .98); transform: translateY(-1px); }
+.nv-runtime-error { display: none; position: absolute; z-index: 20; inset: .6cqw .6cqw auto; padding: .9cqw; border: 1px solid #e77; border-radius: .45cqw; background: rgba(70, 8, 12, .96); color: #fff; white-space: pre-wrap; font-size: .95cqw; }
+.nv-runtime-error.is-visible { display: block; }
+.nv-stage-controls { position: absolute; z-index: 9; right: .8cqw; top: .8cqw; }
+.nv-player-toolbar { display: flex; flex-wrap: wrap; gap: .5cqw; justify-content: flex-end; }
+.nv-tool-button { border: 1px solid #42495a; border-radius: .4cqw; padding: .45cqw .9cqw; background: #222838; color: #e8eaf0; font-size: .95cqw; cursor: pointer; }
+.nv-tool-button:hover, .nv-tool-button.is-active { background: #3a4968; border-color: #6c83ad; }
+.nv-player-status { min-height: 1.1cqw; color: #9299aa; font-size: .78cqw; text-align: right; }
+.nv-modal-panel { position: absolute; z-index: 15; inset: 5%; display: flex; flex-direction: column; border: 1px solid rgba(255,255,255,.55); border-radius: .55cqw; background: rgba(10, 14, 25, .97); box-shadow: 0 .9cqw 3cqw rgba(0,0,0,.5); }
+.nv-modal-head { display: flex; align-items: center; justify-content: space-between; padding: .9cqw 1.2cqw; border-bottom: 1px solid #41485a; font-size: 1.1cqw; font-weight: 700; }
+.nv-modal-close { border: 0; background: transparent; color: #cad0de; font-size: 1cqw; cursor: pointer; }
+.nv-log-body, .nv-settings-body { overflow: auto; padding: .9cqw 1.2cqw; font-size: 1cqw; }
+.nv-log-entry { padding: .7cqw 0; border-bottom: 1px solid rgba(255,255,255,.12); white-space: pre-wrap; line-height: 1.6; }
+.nv-log-entry strong { display: block; color: #aabde5; margin-bottom: .25cqw; }
+.nv-range-row { display: grid; grid-template-columns: 7cqw 1fr; gap: .9cqw; align-items: center; margin: .9cqw 0; font-size: 1cqw; }
+.nv-range-row input { width: 100%; }
+.nv-title-screen { position: absolute; inset: 0; z-index: 12; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.2cqw; background: linear-gradient(135deg, rgba(10,14,26,.76), rgba(10,14,26,.9)); }
+.nv-title-text { font-size: 3.6cqw; font-weight: 700; letter-spacing: .08em; text-shadow: 0 .25cqw 1.4cqw #000; }
+.nv-title-button { min-width: 15cqw; }
