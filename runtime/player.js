@@ -490,7 +490,7 @@
         toolbarLeft.hidden = true;
         toolbar.hidden = !Object.values(shown).some(Boolean);
       }
-      status.hidden = !ui.showStatus;
+      status.hidden = !ui.showStatus || Boolean(engine.ended);
       stage.classList.toggle('has-preview-mute', previewMode);
       if (logPanel) renderLogPanel();
       if (settingsPanel) renderSettingsPanel();
@@ -642,7 +642,8 @@
         errorBox.classList.remove('is-visible');
       }
 
-      status.textContent = state.ended ? 'シナリオ終了' : `変数 ${Object.keys(state.variables).length} 件`;
+      status.textContent = `変数 ${Object.keys(state.variables).length} 件`;
+      status.hidden = !ui.showStatus || Boolean(state.ended);
       if (state.ended || state.error) { engine.auto = false; engine.skip = false; }
       syncToolbar();
       if (engine.auto && showDialogue && typingComplete && !state.choices && !state.error && !modalOpen()) scheduleAuto();
