@@ -5,7 +5,7 @@
     '背景表示', '立ち絵表示', '立ち絵非表示', '立ち絵全消去',
     '立ち絵表情変更', '立ち絵位置変更', 'イベントCG表示', 'イベントCG消去',
     '台詞', '地の文', 'BGM再生', 'BGM停止', 'SE再生',
-    '画面暗転', '画面明転', '画面揺れ', '画面フラッシュ', '待機',
+    '画面暗転', '画面明転', '画面揺れ', '画面フラッシュ', '画面ぼかし', '待機',
     'ラベル', 'ジャンプ', '選択肢', '選択肢開始', '変数設定', '変数加算',
     '変数減算', 'もし', 'それ以外', 'ここまで', 'タイトルへ戻る', 'ゲーム終了'
   ]);
@@ -45,6 +45,7 @@
     const commands = [];
     const errors = [];
     const warnings = [];
+    const sections = [];
     let i = 0;
 
     const addError = (line, message) => errors.push({ line, message });
@@ -132,6 +133,14 @@
         continue;
       }
 
+      if (headRaw === 'セクション') {
+        const name = remainder.trim();
+        if (!name) addError(lineNumber, 'セクション名が指定されていません。');
+        sections.push({ name, line: lineNumber, lineIndex: i });
+        i += 1;
+        continue;
+      }
+
       const values = splitArgs(remainder);
       const parsed = parseOptionsAndArgs(values);
       if (!COMMANDS.has(headRaw)) {
@@ -193,7 +202,7 @@
       }
     });
 
-    return { commands, labels: Object.fromEntries(labels), errors, warnings };
+    return { commands, labels: Object.fromEntries(labels), sections, errors, warnings };
   }
 
   root.NovelCore = root.NovelCore || {};

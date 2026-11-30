@@ -2,6 +2,7 @@
   'use strict';
 
   const sleep = ms => new Promise(resolve => setTimeout(resolve, Math.max(0, ms)));
+  const MAX_LOG_ENTRIES = 1000;
   const asNumber = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
   const clampPercent = (value, fallback, min, max) => Math.min(max, Math.max(min, asNumber(value, fallback)));
   const spriteAssetAdjustments = asset => ({
@@ -54,10 +55,16 @@
       this.sprites = [];
       this.dialogue = null;
       this.choices = null;
-      this.overlay = { black: 0, flash: 0, shake: false, duration: 0 };
+      this.overlay = { black: 0, flash: 0, shake: false, duration: 0, blur: 0, blurDuration: 0 };
       this.bgm = null;
       this.bgmAudio = null;
+      // Tracks that were detached from the BGM slot and are fading out in the background.
+      this.fadingAudio = new Set();
+      this.fadeTokens = new WeakMap();
       this.seAudio = [];
+      this.preloadedAudio = new Map();
+      this.audioContext = null;
+      this.audioMuted = Boolean(options.muted);
       this.log = [];
       this.paused = false;
       this.ended = false;
@@ -76,6 +83,12 @@
 
     emit() {
       this.onUpdate(this.snapshot());
+    }
+
+    // Effect waits (fades, blackouts, explicit waits) are skipped while skip mode is on,
+    // so fast-forwarding is not held up by timed effects.
+    wait(ms) {
+      return this.skip ? Promise.resolve() : sleep(ms);
     }
 
     snapshot() {
@@ -109,14 +122,20 @@
       return asset ? (asset.src || asset.dataUrl || '') : '';
     }
 
-    async start() {
-      await this.stopBgm(0.12);
-      this.pc = 0;
-      this.variables = {};
+    async start(startCommandIndex = 0, initialVariables = {}) {
+      // The previous BGM fades out in the background; the game must not wait for it.
+      this.stopBgm(0.12, false);
+      const requestedIndex = Number(startCommandIndex);
+      this.pc = Number.isInteger(requestedIndex)
+        ? Math.max(0, Math.min(this.commands.length, requestedIndex))
+        : 0;
+      this.variables = initialVariables && typeof initialVariables === 'object' && !Array.isArray(initialVariables)
+        ? Object.assign({}, initialVariables)
+        : {};
       this.background = null;
       this.cg = null;
       this.sprites = [];
-      this.overlay = { black: 0, flash: 0, shake: false, duration: 0 };
+      this.overlay = { black: 0, flash: 0, shake: false, duration: 0, blur: 0, blurDuration: 0 };
       this.ended = false;
       this.error = null;
       this.paused = false;
@@ -183,13 +202,14 @@
           const text = this.expandText(command.text || '');
           this.dialogue = { speaker, text, line: command.line };
           this.log.push({ speaker, text });
+          if (this.log.length > MAX_LOG_ENTRIES) this.log.splice(0, this.log.length - MAX_LOG_ENTRIES);
           return;
         }
         case '背景表示': {
           const asset = get('background', args[0]);
           this.background = { src: this.assetSource(asset), name: asset.name, fade: asNumber(options['フェード'] ?? options['時間'], 0) };
           this.emit();
-          if (this.background.fade > 0) await sleep(this.background.fade * 1000);
+          if (this.background.fade > 0) await this.wait(this.background.fade * 1000);
           return;
         }
         case '立ち絵表示': {
@@ -212,7 +232,7 @@
           if (sprite && (options['演出'] === 'フェード' || asNumber(options['時間'], 0) > 0)) {
             sprite.opacity = 0;
             this.emit();
-            await sleep(asNumber(options['時間'], 0.3) * 1000);
+            await this.wait(asNumber(options['時間'], 0.3) * 1000);
           }
           this.sprites = this.sprites.filter(item => item.character !== character);
           return;
@@ -237,7 +257,7 @@
           sprite.position = args[1] || '中央';
           sprite.transitionDuration = asNumber(options['時間'], 0.35);
           this.emit();
-          if (options['時間']) await sleep(asNumber(options['時間'], 0) * 1000);
+          if (options['時間']) await this.wait(asNumber(options['時間'], 0) * 1000);
           return;
         }
         case 'イベントCG表示': {
@@ -252,11 +272,12 @@
           const asset = get('bgm', args[0]);
           const volume = Math.max(0, Math.min(100, asNumber(options['音量'], this.config.bgmVolume * 100))) / 100;
           const fade = asNumber(options['フェード'], 0);
-          await this.playBgm(this.assetSource(asset), volume, fade);
+          // The fade runs in the background so the next line is not held up. 完了待ち=あり waits for it.
+          await this.playBgm(this.assetSource(asset), volume, fade, this.wantsFadeWait(options));
           return;
         }
         case 'BGM停止':
-          await this.stopBgm(asNumber(options['フェード'], 0));
+          await this.stopBgm(asNumber(options['フェード'], 0), this.wantsFadeWait(options));
           return;
         case 'SE再生': {
           const asset = get('se', args[0]);
@@ -269,7 +290,7 @@
           this.overlay.black = 1;
           this.overlay.duration = duration;
           this.emit();
-          await sleep(duration * 1000);
+          await this.wait(duration * 1000);
           return;
         }
         case '画面明転': {
@@ -277,7 +298,7 @@
           this.overlay.black = 0;
           this.overlay.duration = duration;
           this.emit();
-          await sleep(duration * 1000);
+          await this.wait(duration * 1000);
           return;
         }
         case '画面揺れ': {
@@ -285,7 +306,7 @@
           this.overlay.shake = true;
           this.overlay.duration = duration;
           this.emit();
-          await sleep(duration * 1000);
+          await this.wait(duration * 1000);
           this.overlay.shake = false;
           return;
         }
@@ -294,12 +315,23 @@
           this.overlay.flash = 1;
           this.overlay.duration = duration;
           this.emit();
-          await sleep(duration * 1000);
+          await this.wait(duration * 1000);
           this.overlay.flash = 0;
           return;
         }
+        case '画面ぼかし': {
+          // Strength is measured in 0–20 steps; the player scales it to the 16:9 stage width.
+          const rawStrength = options['強度'] ?? args[0] ?? 0;
+          const strength = clampPercent(rawStrength, 0, 0, 20);
+          const duration = clampPercent(options['時間'], 0.5, 0, 30);
+          this.overlay.blur = strength;
+          this.overlay.blurDuration = duration;
+          this.emit();
+          if (duration > 0) await this.wait(duration * 1000);
+          return;
+        }
         case '待機':
-          await sleep(asNumber(args[0], 0) * 1000);
+          await this.wait(asNumber(args[0], 0) * 1000);
           return;
         case 'ラベル':
           return;
@@ -347,39 +379,127 @@
       return String(text).replace(/\{([^{}]+)\}/g, (match, name) => Object.prototype.hasOwnProperty.call(this.variables, name.trim()) ? String(this.variables[name.trim()]) : match);
     }
 
-    async playBgm(src, volume, fadeSeconds) {
+    wantsFadeWait(options) {
+      const value = String((options && options['完了待ち']) ?? '').trim();
+      return ['あり', 'する', 'はい', 'true', 'yes', 'on', '1'].includes(value.toLowerCase());
+    }
+
+    setPreloadedAudio(audioCache) {
+      this.preloadedAudio = audioCache instanceof Map ? audioCache : new Map();
+    }
+
+    createAudio(src) {
+      const master = this.preloadedAudio.get(src);
+      if (master && typeof master.cloneNode === 'function') {
+        const audio = master.cloneNode(true);
+        audio.preload = 'auto';
+        try { audio.currentTime = 0; } catch (_) { /* metadata may not be ready yet */ }
+        return audio;
+      }
+      return new Audio(src);
+    }
+
+    // Called directly from the launch gate's click handler to unlock browser audio playback.
+    unlockAudio() {
+      const AudioContextClass = typeof window !== 'undefined'
+        ? (window.AudioContext || window.webkitAudioContext)
+        : null;
+      if (!AudioContextClass) return;
+      try {
+        if (!this.audioContext) this.audioContext = new AudioContextClass();
+        if (this.audioContext.state === 'suspended') this.audioContext.resume().catch(() => {});
+        const buffer = this.audioContext.createBuffer(1, 1, this.audioContext.sampleRate);
+        const source = this.audioContext.createBufferSource();
+        source.buffer = buffer;
+        source.connect(this.audioContext.destination);
+        source.start(0);
+      } catch (_) { /* Audio remains available through the media-element path. */ }
+    }
+
+    setAudioMuted(muted) {
+      this.audioMuted = Boolean(muted);
+      if (this.bgmAudio) this.bgmAudio.muted = this.audioMuted;
+      this.fadingAudio.forEach(audio => { audio.muted = this.audioMuted; });
+      this.seAudio.forEach(audio => { audio.muted = this.audioMuted; });
+      return this.audioMuted;
+    }
+
+    // Starts a BGM track. Neither the file loading nor the fade-in holds the script back, and the track that was
+    // playing before fades out at the same time, unless `wait` is true (the command option 完了待ち=あり).
+    async playBgm(src, volume, fadeSeconds, wait = false) {
       if (typeof Audio === 'undefined') return;
       if (this.bgmAudio && this.bgm === src) {
+        this.fadeTokens.set(this.bgmAudio, (this.fadeTokens.get(this.bgmAudio) || 0) + 1);
         this.bgmAudio.volume = volume;
         return;
       }
-      await this.stopBgm(fadeSeconds);
-      const audio = new Audio(src);
+      const fade = Math.max(0, Number(fadeSeconds) || 0);
+      this.stopBgm(fade, false);
+      const audio = this.createAudio(src);
       audio.loop = true;
-      audio.volume = fadeSeconds > 0 ? 0 : volume;
+      audio.volume = fade > 0 ? 0 : volume;
+      audio.muted = this.audioMuted;
       this.bgmAudio = audio;
       this.bgm = src;
-      try { await audio.play(); } catch (_) { /* Playback starts after the user's first interaction. */ }
-      if (fadeSeconds > 0) await this.fadeAudio(audio, volume, fadeSeconds);
+      let started;
+      try { started = Promise.resolve(audio.play()).catch(() => { /* Playback starts after the user's first interaction. */ }); } catch (_) { started = Promise.resolve(); }
+      // The fade begins once playback has actually started, so decoding a large file does not eat into it.
+      const fadeIn = fade > 0 ? started.then(() => this.fadeAudio(audio, volume, fade)) : started;
+      if (wait && !this.skip) await fadeIn;
     }
 
-    async stopBgm(fadeSeconds) {
+    // Detaches the current BGM at once and fades it out in the background. With `wait` the returned promise
+    // resolves when the fade has finished. Pausing never rewinds the track: seeking a compressed file on the
+    // main thread caused a visible hitch right when the next message window appeared.
+    stopBgm(fadeSeconds, wait = true) {
       const audio = this.bgmAudio;
-      if (!audio) return;
-      if (fadeSeconds > 0) await this.fadeAudio(audio, 0, fadeSeconds);
-      audio.pause();
-      audio.currentTime = 0;
+      if (!audio) return Promise.resolve();
       this.bgmAudio = null;
       this.bgm = null;
+      const done = this.releaseAudio(audio, Number(fadeSeconds) || 0);
+      return wait && !this.skip ? done : Promise.resolve();
     }
 
+    async releaseAudio(audio, fadeSeconds) {
+      this.fadingAudio.add(audio);
+      try {
+        if (fadeSeconds > 0) await this.fadeAudio(audio, 0, fadeSeconds);
+      } finally {
+        try { audio.pause(); } catch (_) { /* ignore */ }
+        this.fadingAudio.delete(audio);
+      }
+    }
+
+    // Stops every sound immediately (used when the player is torn down).
+    stopAllAudio() {
+      const current = this.bgmAudio;
+      this.bgmAudio = null;
+      this.bgm = null;
+      [current, ...this.fadingAudio].forEach(audio => {
+        if (!audio) return;
+        this.fadeTokens.set(audio, (this.fadeTokens.get(audio) || 0) + 1);
+        try { audio.pause(); } catch (_) { /* ignore */ }
+      });
+      this.fadingAudio.clear();
+      this.seAudio.forEach(audio => { try { audio.pause(); audio.currentTime = 0; } catch (_) { /* ignore */ } });
+      this.seAudio = [];
+      if (this.audioContext && this.audioContext.state !== 'closed') {
+        this.audioContext.close().catch(() => {});
+        this.audioContext = null;
+      }
+    }
+
+    // Linear volume ramp. A newer fade on the same element cancels the older one so two ramps never fight.
     fadeAudio(audio, target, seconds) {
       return new Promise(resolve => {
+        const token = (this.fadeTokens.get(audio) || 0) + 1;
+        this.fadeTokens.set(audio, token);
         const start = audio.volume;
-        const duration = Math.max(0.05, seconds * 1000);
-        const started = Date.now();
+        const duration = Math.max(50, seconds * 1000);
+        const began = Date.now();
         const tick = () => {
-          const progress = Math.min(1, (Date.now() - started) / duration);
+          if (this.fadeTokens.get(audio) !== token) { resolve(); return; }
+          const progress = Math.min(1, (Date.now() - began) / duration);
           audio.volume = Math.max(0, Math.min(1, start + (target - start) * progress));
           if (progress < 1) setTimeout(tick, 30);
           else resolve();
@@ -390,8 +510,9 @@
 
     playSe(src, volume) {
       if (typeof Audio === 'undefined') return;
-      const audio = new Audio(src);
+      const audio = this.createAudio(src);
       audio.volume = volume;
+      audio.muted = this.audioMuted;
       this.seAudio.push(audio);
       audio.addEventListener('ended', () => {
         this.seAudio = this.seAudio.filter(item => item !== audio);
