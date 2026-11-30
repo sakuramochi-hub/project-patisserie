@@ -84,7 +84,8 @@
       config: project.settings || {},
       muted: audioMuted,
       onUpdate: state => render(state),
-      onTitle: () => showTitle()
+      onTitle: () => showTitle(),
+      onStaffRoll: () => showStaffRoll()
     });
 
     let currentState = null;
@@ -114,6 +115,11 @@
     let settingsPanel = null;
     let titlePanel = null;
     let launchPanel = null;
+    let staffRollPanel = null;
+    let staffRollTimer = null;
+    let staffRollFrame = null;
+    let staffRollResolve = null;
+    let staffRollBgmSrc = '';
     let destroyed = false;
     const preloadedAudio = new Map();
     const launchObjectUrls = new Set();
@@ -278,6 +284,21 @@
       nameplate.style.lineHeight = String(boundedNumber(config.nameLineHeight, 1.35, 1, 2.5));
       applyUiSettings(settings.ui);
       applyExperimentalSettings(settings.experimental);
+      if (titlePanel) syncConfiguredScreenBgm('titleBgm', { stopWhenEmpty: true });
+    }
+
+    // Screen-specific music uses the same registered BGM assets and master BGM volume as scenario music.
+    function syncConfiguredScreenBgm(settingKey, options = {}) {
+      const name = String(project.settings?.[settingKey] ?? '').trim();
+      const asset = name ? engine.findAsset('bgm', name) : null;
+      const src = engine.assetSource(asset);
+      const fade = boundedNumber(options.fadeSeconds, 0.65, 0, 10);
+      if (src) {
+        if (engine.bgm !== src) engine.playBgm(src, engine.config.bgmVolume, fade, false);
+        return src;
+      }
+      if (options.stopWhenEmpty && engine.bgm) engine.stopBgm(fade, false);
+      return '';
     }
 
     // Starts loading a Google font (no-op for system fonts) and reports the result to the editor.
@@ -647,7 +668,7 @@
     }
 
     function modalOpen() {
-      return Boolean(logPanel || settingsPanel);
+      return Boolean(logPanel || settingsPanel || staffRollPanel);
     }
 
     // Choices (and their dimming layer) step aside while the log or settings screen is open and return when it closes.
@@ -857,10 +878,15 @@
       engine.auto = false;
       engine.skip = false;
       closePanels();
-      if (titlePanel) { renderTitle(); return; }
+      if (titlePanel) {
+        renderTitle();
+        syncConfiguredScreenBgm('titleBgm', { stopWhenEmpty: true });
+        return;
+      }
       titlePanel = element('div', 'nv-title-screen');
       stage.append(titlePanel);
       renderTitle();
+      syncConfiguredScreenBgm('titleBgm', { stopWhenEmpty: true });
       syncToolbar();
     }
 
@@ -892,6 +918,92 @@
       });
       content.append(title, startButton);
       titlePanel.append(content);
+    }
+
+    function finishStaffRoll() {
+      if (!staffRollPanel) return;
+      if (staffRollTimer) clearTimeout(staffRollTimer);
+      staffRollTimer = null;
+      if (staffRollFrame !== null) {
+        if (typeof root.cancelAnimationFrame === 'function') root.cancelAnimationFrame(staffRollFrame);
+        else clearTimeout(staffRollFrame);
+      }
+      staffRollFrame = null;
+      staffRollPanel.remove();
+      staffRollPanel = null;
+      shell.classList.remove('is-staff-roll-open');
+      const finishedBgm = staffRollBgmSrc;
+      staffRollBgmSrc = '';
+      if (finishedBgm && engine.bgm === finishedBgm) engine.stopBgm(0.8, false);
+      const resolve = staffRollResolve;
+      staffRollResolve = null;
+      if (resolve) resolve();
+      resumeAfterPanel();
+    }
+
+    function showStaffRoll() {
+      const entries = Array.isArray(project.settings?.staffRoll)
+        ? project.settings.staffRoll.map(entry => ({
+          role: String(entry?.role ?? '').trim(),
+          names: String(entry?.names ?? '').trim()
+        })).filter(entry => entry.role || entry.names)
+        : [];
+      if (!entries.length) return Promise.resolve();
+
+      clearAuto();
+      engine.auto = false;
+      engine.skip = false;
+      staffRollBgmSrc = syncConfiguredScreenBgm('staffRollBgm', { stopWhenEmpty: true });
+      syncToolbar();
+      return new Promise(resolve => {
+        if (staffRollPanel) finishStaffRoll();
+        staffRollResolve = resolve;
+        staffRollPanel = element('div', 'nv-staff-roll-screen');
+        staffRollPanel.setAttribute('role', 'region');
+        staffRollPanel.setAttribute('aria-label', 'スタッフロール');
+
+        const scroll = element('div', 'nv-staff-roll-scroll');
+        const heading = element('div', 'nv-staff-roll-heading', 'STAFF ROLL');
+        const gameTitle = element('div', 'nv-staff-roll-game-title', project.settings?.title || project.name || '');
+        const list = element('div', 'nv-staff-roll-list');
+        entries.forEach(entry => {
+          const row = element('div', 'nv-staff-roll-entry');
+          const role = element('div', 'nv-staff-roll-role', entry.role);
+          const names = element('div', 'nv-staff-roll-names');
+          entry.names.split(/[、,，\r\n]+/).map(name => name.trim()).filter(Boolean).forEach(name => {
+            names.append(element('div', 'nv-staff-roll-name', name));
+          });
+          row.append(role, names);
+          list.append(row);
+        });
+        scroll.append(heading, gameTitle, list);
+        staffRollPanel.append(scroll);
+        stage.append(staffRollPanel);
+        shell.classList.add('is-staff-roll-open');
+        syncChoicesVisibility();
+
+        const stageHeight = stage.clientHeight || 405;
+        const stageWidth = stage.clientWidth || 720;
+        const scrollHeight = scroll.offsetHeight;
+        const distance = stageHeight + scrollHeight;
+        const speed = Math.max(28, stageWidth * 0.035);
+        const duration = Math.max(9000, distance / speed * 1000);
+        scroll.style.transition = 'none';
+        scroll.style.transform = `translate3d(0, ${stageHeight}px, 0)`;
+        // Commit the off-screen starting position before beginning the upward motion.
+        void scroll.offsetHeight;
+        scroll.style.transition = `transform ${duration}ms linear`;
+        const requestFrame = typeof root.requestAnimationFrame === 'function'
+          ? callback => root.requestAnimationFrame(callback)
+          : callback => setTimeout(callback, 16);
+        staffRollFrame = requestFrame(() => {
+          staffRollFrame = requestFrame(() => {
+            staffRollFrame = null;
+            if (staffRollPanel) scroll.style.transform = `translate3d(0, ${-scrollHeight}px, 0)`;
+          });
+        });
+        staffRollTimer = setTimeout(finishStaffRoll, duration + 150);
+      });
     }
 
     // Title logo: every segment is its own span so size, font, colour, weight and height can differ per character.
@@ -1070,6 +1182,7 @@
       if (titlePanel) titlePanel.remove();
       titlePanel = null;
       titlePreviewActive = false;
+      if (engine.bgm) engine.stopBgm(0.55, false);
       syncToolbar();
     }
 
@@ -1230,6 +1343,7 @@
     }, true);
 
     stage.addEventListener('click', event => {
+      if (staffRollPanel) return;
       if (uiHiddenMode) {
         uiHiddenMode = false;
         stage.classList.remove('is-ui-hidden');
@@ -1253,6 +1367,10 @@
     };
 
     const onKeyDown = event => {
+      if (staffRollPanel) {
+        if (event.key === 'Escape' || event.key === 'Enter' || event.key === ' ') event.preventDefault();
+        return;
+      }
       if (event.key === 'Escape') {
         if (uiHiddenMode) {
           uiHiddenMode = false;
@@ -1313,7 +1431,7 @@
       updateSettings(settings) { applyProjectSettings(settings || {}); },
       showPreviewPanel,
       showTitle,
-      destroy() { destroyed = true; customStyleNode.textContent = ''; document.removeEventListener('keydown', onKeyDown); clearAuto(); clearTyping(); engine.auto = false; engine.skip = false; if (backgroundTimer) clearTimeout(backgroundTimer); if (transitionTimer) clearTimeout(transitionTimer); if (launchPanel) launchPanel.remove(); engine.stopAllAudio(); buttonSeWarm.clear(); preloadedAudio.clear(); launchObjectUrls.forEach(url => URL.revokeObjectURL(url)); launchObjectUrls.clear(); rootElement.innerHTML = ''; rootElement.classList.remove('nv-player-root'); }
+      destroy() { destroyed = true; if (staffRollPanel) finishStaffRoll(); customStyleNode.textContent = ''; document.removeEventListener('keydown', onKeyDown); clearAuto(); clearTyping(); engine.auto = false; engine.skip = false; if (backgroundTimer) clearTimeout(backgroundTimer); if (transitionTimer) clearTimeout(transitionTimer); if (launchPanel) launchPanel.remove(); engine.stopAllAudio(); buttonSeWarm.clear(); preloadedAudio.clear(); launchObjectUrls.forEach(url => URL.revokeObjectURL(url)); launchObjectUrls.clear(); rootElement.innerHTML = ''; rootElement.classList.remove('nv-player-root'); }
     };
   }
 

@@ -48,6 +48,7 @@
       this.assets = options.assets || [];
       this.onUpdate = options.onUpdate || function () {};
       this.onTitle = options.onTitle || function () {};
+      this.onStaffRoll = options.onStaffRoll || function () {};
       this.pc = 0;
       this.variables = {};
       this.background = null;
@@ -362,6 +363,9 @@
           this.pc = command.endIndex + 1;
           return;
         case 'ここまで':
+          return;
+        case 'スタッフロール':
+          await this.onStaffRoll();
           return;
         case 'タイトルへ戻る':
           this.onTitle();
