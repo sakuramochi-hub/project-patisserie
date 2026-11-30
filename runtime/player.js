@@ -37,7 +37,6 @@
     const toolbar = element('div', 'nv-player-toolbar');
     const toolbarLeft = element('div', 'nv-player-toolbar nv-player-toolbar-left');
     toolbarLeft.hidden = true;
-    const status = element('div', 'nv-player-status');
     const customStyleNode = document.createElement('style');
     customStyleNode.dataset.nvCustomCss = '1';
     const previewMode = Boolean(options.previewMode);
@@ -45,7 +44,7 @@
 
     dialogueBox.append(nameplate, dialogueText, advanceHint);
     stage.append(bg, cg, sprites, overlay, flash, dialogueBox, choicesLayer, errorBox, stageControls, transitionFade);
-    shell.append(stage, toolbar, status, customStyleNode);
+    shell.append(stage, toolbar, customStyleNode);
     rootElement.append(shell);
 
     const TOOL_ICONS = {
@@ -324,7 +323,7 @@
         }
       } else {
         if (toolbarLeft.parentNode) toolbarLeft.remove();
-        if (toolbar.parentNode !== shell) shell.insertBefore(toolbar, status);
+        if (toolbar.parentNode !== shell) shell.insertBefore(toolbar, customStyleNode);
         BUTTON_ORDER.forEach(key => toolbar.append(toolbarButtons[key]));
       }
     }
@@ -490,7 +489,6 @@
         toolbarLeft.hidden = true;
         toolbar.hidden = !Object.values(shown).some(Boolean);
       }
-      status.hidden = !ui.showStatus || Boolean(engine.ended);
       stage.classList.toggle('has-preview-mute', previewMode);
       if (logPanel) renderLogPanel();
       if (settingsPanel) renderSettingsPanel();
@@ -642,8 +640,6 @@
         errorBox.classList.remove('is-visible');
       }
 
-      status.textContent = `変数 ${Object.keys(state.variables).length} 件`;
-      status.hidden = !uiConfig.showStatus || Boolean(state.ended);
       if (state.ended || state.error) { engine.auto = false; engine.skip = false; }
       syncToolbar();
       if (engine.auto && showDialogue && typingComplete && !state.choices && !state.error && !modalOpen()) scheduleAuto();

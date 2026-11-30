@@ -166,8 +166,7 @@
         num('toolbarOffsetX', '横方向の位置調整（%・右がプラス）', 0, -50, 50, 0.5),
         num('toolbarOffsetY', '縦方向の位置調整（%・下がプラス）', 0, -50, 50, 0.5),
         pick('toolbarDirection', 'ボタンの並べ方', 'row', [['row', '横に並べる'], ['column', '縦に並べる']]),
-        num('toolbarGap', 'ボタンの間隔（%）', 0.5, 0, 5, 0.1),
-        check('showStatus', 'ゲーム画面の下に状態表示（変数の数）を出す', true)
+        num('toolbarGap', 'ボタンの間隔（%）', 0.5, 0, 5, 0.1)
       ]
     },
     {
