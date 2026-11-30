@@ -643,7 +643,7 @@
       }
 
       status.textContent = `変数 ${Object.keys(state.variables).length} 件`;
-      status.hidden = !ui.showStatus || Boolean(state.ended);
+      status.hidden = !uiConfig.showStatus || Boolean(state.ended);
       if (state.ended || state.error) { engine.auto = false; engine.skip = false; }
       syncToolbar();
       if (engine.auto && showDialogue && typingComplete && !state.choices && !state.error && !modalOpen()) scheduleAuto();
