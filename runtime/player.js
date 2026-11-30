@@ -436,6 +436,9 @@
         '--nv-log-bg': rgba(ui.logBgColor, ui.logBgOpacity), '--nv-log-bc': rgba(ui.logBorderColor, ui.logBorderOpacity),
         '--nv-log-bw': px(ui.logBorderWidth), '--nv-log-radius': cq(ui.logRadius), '--nv-log-fg': ui.logTextColor,
         '--nv-log-speaker': ui.logSpeakerColor, '--nv-log-fs': cq(ui.logFontSize), '--nv-log-close-fs': cq(ui.logCloseSize), '--nv-log-lh': String(ui.logLineHeight),
+        '--nv-log-scroll-w': px(ui.logScrollbarStyle === 'minimal' ? Math.min(ui.logScrollbarWidth, 5) : ui.logScrollbarWidth),
+        '--nv-log-scroll-thumb': ui.logScrollbarThumbColor, '--nv-log-scroll-hover': ui.logScrollbarHoverColor,
+        '--nv-log-scroll-track': ui.logScrollbarTrackColor, '--nv-log-scroll-radius': px(ui.logScrollbarRadius),
         '--nv-log-sep': ui.logSeparator ? 'rgba(255, 255, 255, .12)' : 'transparent',
         '--nv-set-w': `${ui.settingsWidth}%`, '--nv-set-h': `${ui.settingsHeight}%`,
         '--nv-set-ox': cq(ui.settingsOffsetX), '--nv-set-oy': cq(ui.settingsOffsetY),
@@ -1237,6 +1240,7 @@
       close.addEventListener('click', closeLog);
       head.append(close);
       const body = element('div', 'nv-log-body');
+      body.dataset.scrollStyle = uiConfig.logScrollbarStyle;
       let entries = engine.log || [];
       if (!entries.length && logSampleActive) entries = SAMPLE_LOG;
       entries.forEach(entry => {

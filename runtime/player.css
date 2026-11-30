@@ -80,7 +80,16 @@
 .nv-settings-panel .nv-modal-close { font-size: var(--nv-set-close-fs, 1cqw); }
 .nv-modal-close[data-hover-color="1"]:hover { opacity: 1; }
 .nv-log-body, .nv-settings-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: .9cqw 1.2cqw; font-size: 1cqw; }
-.nv-log-body { font-size: var(--nv-log-fs, 1cqw); }
+.nv-log-body { font-size: var(--nv-log-fs, 1cqw); scrollbar-width: thin; scrollbar-color: var(--nv-log-scroll-thumb, #8295bc) transparent; }
+/* The backlog uses a deliberately restrained, game-style scrollbar instead of the browser default. */
+.nv-log-body::-webkit-scrollbar { width: var(--nv-log-scroll-w, 8px); height: var(--nv-log-scroll-w, 8px); }
+.nv-log-body::-webkit-scrollbar-track { background: transparent; border-radius: var(--nv-log-scroll-radius, 8px); }
+.nv-log-body[data-scroll-style="rail"] { scrollbar-color: var(--nv-log-scroll-thumb, #8295bc) var(--nv-log-scroll-track, #202a3d); }
+.nv-log-body[data-scroll-style="rail"]::-webkit-scrollbar-track { background: var(--nv-log-scroll-track, #202a3d); box-shadow: inset 0 0 0 1px rgba(255,255,255,.045); }
+.nv-log-body::-webkit-scrollbar-thumb { min-height: 28px; border: 2px solid transparent; border-radius: var(--nv-log-scroll-radius, 8px); background-color: var(--nv-log-scroll-thumb, #8295bc); background-clip: padding-box; box-shadow: inset 0 0 0 1px rgba(255,255,255,.18), 0 1px 4px rgba(0,0,0,.22); }
+.nv-log-body[data-scroll-style="minimal"]::-webkit-scrollbar-thumb { border-width: 1px; box-shadow: none; }
+.nv-log-body::-webkit-scrollbar-thumb:hover { background-color: var(--nv-log-scroll-hover, #b8c8e8); }
+.nv-log-body::-webkit-scrollbar-corner { background: transparent; }
 .nv-settings-body { display: flex; flex-direction: column; justify-content: var(--nv-set-justify, flex-start); gap: var(--nv-set-gap, .9cqw); padding-top: calc(.9cqw + var(--nv-set-gap, .9cqw)); font-size: var(--nv-set-fs, 1cqw); }
 .nv-log-entry { padding: .7cqw 0; border-bottom: 1px solid var(--nv-log-sep, rgba(255,255,255,.12)); white-space: pre-wrap; line-height: var(--nv-log-lh, 1.6); }
 .nv-log-empty { opacity: .6; padding: .7cqw 0; }

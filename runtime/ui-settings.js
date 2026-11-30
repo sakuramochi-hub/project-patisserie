@@ -334,6 +334,16 @@
         num('logRadius', '角の丸さ（%）', 0.55, 0, 3, 0.05),
         color('logTextColor', '本文の色', '#f5f5f7'),
         color('logSpeakerColor', '話者名の色', '#aabde5'),
+        pick('logScrollbarStyle', 'スクロールバーのデザイン', 'elegant', [
+          ['elegant', 'エレガント（細身・透明レール）'],
+          ['rail', 'レール付き（背景を表示）'],
+          ['minimal', 'ミニマル（細いライン）']
+        ]),
+        color('logScrollbarThumbColor', 'スクロールバーのつまみの色', '#8295bc'),
+        color('logScrollbarHoverColor', 'つまみにマウスを乗せたときの色', '#b8c8e8'),
+        color('logScrollbarTrackColor', 'スクロールバーのレールの色', '#202a3d'),
+        num('logScrollbarWidth', 'スクロールバーの太さ（px）', 8, 3, 18, 1),
+        num('logScrollbarRadius', 'スクロールバーの角の丸さ（px）', 8, 0, 12, 1),
         num('logFontSize', '文字の大きさ（%）', 1, 0.6, 2.5, 0.05),
         num('logLineHeight', '行間（倍率）', 1.6, 1, 2.5, 0.05),
         check('logSeparator', '発言ごとに区切り線を引く', true)
